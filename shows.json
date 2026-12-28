@@ -140,6 +140,11 @@
   "mazeId": 1072
  },
  {
+  "title": "Bob Brier the History of Ancient Egypt",
+  "ratingKey": "51481",
+  "mazeId": 0
+ },
+ {
   "title": "Bob's Burgers",
   "ratingKey": "403",
   "mazeId": 107
@@ -443,6 +448,11 @@
   "title": "HarmonQuest",
   "ratingKey": "2411",
   "mazeId": 19244
+ },
+ {
+  "title": "Harry Potter",
+  "ratingKey": "51456",
+  "mazeId": 68803
  },
  {
   "title": "Haunted Hotel",
@@ -903,6 +913,11 @@
   "title": "Station Eleven",
   "ratingKey": "37701",
   "mazeId": 42845
+ },
+ {
+  "title": "Stick",
+  "ratingKey": "51462",
+  "mazeId": 82227
  },
  {
   "title": "Stranger Things",
