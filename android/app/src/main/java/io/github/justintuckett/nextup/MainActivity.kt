@@ -289,6 +289,7 @@ private fun MainScreen(focusId: Int, onFocused: () -> Unit) {
                                 zone = zone,
                                 expanded = row.ep.id in expanded,
                                 posterVersion = posterVersion,
+                                feed = feed,
                             ) {
                                 if (row.ep.id in expanded) expanded.remove(row.ep.id) else expanded.add(row.ep.id)
                             }
@@ -360,7 +361,7 @@ private fun Poster(showId: Int, version: Int, modifier: Modifier) {
 }
 
 @Composable
-private fun EpisodeCard(row: EpRow, zone: ZoneId, expanded: Boolean, posterVersion: Int, onClick: () -> Unit) {
+private fun EpisodeCard(row: EpRow, zone: ZoneId, expanded: Boolean, posterVersion: Int, feed: Feed?, onClick: () -> Unit) {
     val ctx = LocalContext.current
     val e = row.ep
     val show = row.show
@@ -413,10 +414,65 @@ private fun EpisodeCard(row: EpRow, zone: ZoneId, expanded: Boolean, posterVersi
                         modifier = Modifier.padding(top = 10.dp),
                     )
                 }
+                UpcomingDates(row, zone, feed)
                 Row(Modifier.padding(top = 12.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     Button(onClick = { openPlex(ctx) }) { Text("Open Plex") }
                     if (!show?.url.isNullOrBlank()) {
                         OutlinedButton(onClick = { openUrl(ctx, show!!.url) }) { Text("TVmaze", color = TextC) }
+                    }
+                }
+            }
+        }
+    }
+}
+
+/** The show's upcoming air dates: live from TVmaze, or from the saved list when offline. */
+@Composable
+private fun UpcomingDates(row: EpRow, zone: ZoneId, feed: Feed?) {
+    val showId = row.ep.showId
+    val live by produceState<List<Episode>?>(null, showId) { value = Repo.showSchedule(showId) }
+    var showAll by remember(showId) { mutableStateOf(false) }
+    val today = LocalDate.now(zone)
+    val source = live ?: feed?.episodes?.filter { it.showId == showId }.orEmpty()
+    val upcoming = source
+        .filter { it.id != row.ep.id && it.localDate(zone) >= today }
+        .sortedBy { it.sortKey(zone) }
+
+    Column(Modifier.padding(top = 12.dp)) {
+        Text(
+            "COMING UP",
+            color = Muted, fontSize = 11.sp, fontWeight = FontWeight.SemiBold, letterSpacing = 1.sp,
+        )
+        when {
+            live == null && upcoming.isEmpty() -> Text("Checking…", color = Muted, fontSize = 13.sp, modifier = Modifier.padding(top = 4.dp))
+            upcoming.isEmpty() -> Text(
+                "No more episodes announced yet.",
+                color = Muted, fontSize = 13.sp, modifier = Modifier.padding(top = 4.dp),
+            )
+            else -> {
+                val shown = if (showAll) upcoming else upcoming.take(6)
+                for (e in shown) {
+                    val date = Fmt.shortDate(e.localDate(zone))
+                    val time = Fmt.time(e, zone)
+                    Row(
+                        Modifier.fillMaxWidth().padding(vertical = 5.dp),
+                        verticalAlignment = Alignment.Top,
+                    ) {
+                        Text(
+                            e.code + if (e.name.isNotBlank()) " · ${e.name}" else "",
+                            color = TextC, fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier.weight(1f),
+                        )
+                        Spacer(Modifier.width(10.dp))
+                        Text(
+                            if (time.isNotEmpty()) "$date · $time" else date,
+                            color = Accent, fontSize = 12.sp, maxLines = 1,
+                        )
+                    }
+                }
+                if (upcoming.size > 6) {
+                    TextButton(onClick = { showAll = !showAll }, contentPadding = PaddingValues(0.dp)) {
+                        Text(if (showAll) "Show fewer" else "Show all ${upcoming.size}", color = Accent, fontSize = 13.sp)
                     }
                 }
             }

@@ -110,6 +110,42 @@ object Repo {
         }.getOrNull()
     }
 
+    // ---------- a show's full schedule (straight from TVmaze) ----------
+
+    private val scheduleCache = mutableMapOf<Int, Pair<Long, List<Episode>>>()
+
+    /** Every dated episode TVmaze knows for a show, or null if offline. Cached for an hour. */
+    suspend fun showSchedule(showId: Int): List<Episode>? = withContext(Dispatchers.IO) {
+        scheduleCache[showId]?.let { (at, eps) -> if (System.currentTimeMillis() - at < 3600_000) return@withContext eps }
+        runCatching {
+            val arr = org.json.JSONArray(httpGet("https://api.tvmaze.com/shows/$showId/episodes?specials=1"))
+            val eps = (0 until arr.length()).mapNotNull { i ->
+                runCatching {
+                    val e = arr.getJSONObject(i)
+                    val airdate = e.optString("airdate", "")
+                    if (airdate.isBlank()) return@runCatching null
+                    val season = e.optInt("season")
+                    val number = if (e.isNull("number")) null else e.optInt("number")
+                    val timed = e.optString("airtime", "").isNotBlank() && !e.isNull("airstamp")
+                    Episode(
+                        id = e.getInt("id"),
+                        showId = showId,
+                        code = if (number == null) "S%02d Special".format(season) else "S%02dE%02d".format(season, number),
+                        name = if (e.isNull("name")) "" else e.optString("name"),
+                        airdate = java.time.LocalDate.parse(airdate),
+                        airstamp = if (timed) java.time.OffsetDateTime.parse(e.getString("airstamp")).toInstant() else null,
+                        runtime = e.optInt("runtime", 30),
+                        summary = "",
+                        have = null,
+                        watched = null,
+                    )
+                }.getOrNull()
+            }
+            scheduleCache[showId] = System.currentTimeMillis() to eps
+            eps
+        }.getOrNull()
+    }
+
     /** Returns the download link if GitHub has a newer build than this one. */
     suspend fun newerBuildUrl(): String? = withContext(Dispatchers.IO) {
         runCatching {
